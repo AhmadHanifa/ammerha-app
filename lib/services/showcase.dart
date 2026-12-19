@@ -15,7 +15,8 @@ class Showcase {
   Future<List<Provider>>? _providers;
   Future<List<Article>>? _articles;
 
-  Future<List<Article>> articles({bool refresh = false}) {
+  Future<List<Article>> articles({bool refresh = false, int offset = 0}) {
+    if (offset > 0) return _loadArticles(offset);
     if (refresh) _articles = null;
     return _articles ??= _loadArticles().catchError((Object e) {
       _articles = null;
@@ -23,13 +24,15 @@ class Showcase {
     });
   }
 
-  Future<List<Article>> _loadArticles() async {
+  Future<List<Article>> _loadArticles([int offset = 0]) async {
     if (!AppConfig.hasBackend) return const [];
     final rows = await Supabase.instance.client
         .from('articles')
         .select('id, title, summary, category, service, body, checklist, cover_path')
         .order('sort')
         .order('created_at', ascending: false)
+        .order('id')
+        .range(offset, offset + 19)
         .timeout(AppConfig.requestTimeout);
     return [
       for (final r in rows)
@@ -46,7 +49,8 @@ class Showcase {
     ];
   }
 
-  Future<List<Provider>> providers({bool refresh = false}) {
+  Future<List<Provider>> providers({bool refresh = false, int offset = 0}) {
+    if (offset > 0) return _loadProviders(offset);
     if (refresh) _providers = null;
     return _providers ??= _loadProviders().catchError((Object e) {
       _providers = null;
@@ -56,15 +60,25 @@ class Showcase {
 
   Future<List<ProviderReview>> reviews(String providerId) async {
     if (!AppConfig.hasBackend) return const [];
-    final rows = await Supabase.instance.client
-        .rpc('provider_reviews', params: {'p_provider_id': providerId})
-        .timeout(AppConfig.requestTimeout) as List;
+    final rows =
+        await Supabase.instance.client
+                .rpc('provider_reviews', params: {'p_provider_id': providerId})
+                .timeout(AppConfig.requestTimeout)
+            as List;
     return [for (final r in rows.cast<Map<String, dynamic>>()) ProviderReview.fromJson(r)];
   }
 
-  Future<List<Provider>> _loadProviders() async {
+  Future<List<Provider>> _loadProviders([int offset = 0]) async {
     if (!AppConfig.hasBackend) return const [];
-    final rows = await Supabase.instance.client.rpc('provider_directory').timeout(AppConfig.requestTimeout) as List;
+    final db = Supabase.instance.client;
+    List rows;
+    try {
+      rows = await db.rpc('provider_directory_page', params: {'p_offset': offset}).timeout(AppConfig.requestTimeout) as List;
+    } on PostgrestException catch (e) {
+      if (e.code != 'PGRST202' && e.code != '42883') rethrow;
+      final legacy = await db.rpc('provider_directory').timeout(AppConfig.requestTimeout) as List;
+      rows = legacy.skip(offset).take(20).toList();
+    }
     return [
       for (final r in rows.cast<Map<String, dynamic>>())
         Provider(
@@ -91,7 +105,8 @@ class Showcase {
     ];
   }
 
-  Future<List<GalleryProject>> gallery({bool refresh = false}) {
+  Future<List<GalleryProject>> gallery({bool refresh = false, int offset = 0}) {
+    if (offset > 0) return _loadGallery(offset);
     if (refresh) _gallery = null;
     return _gallery ??= _loadGallery().catchError((Object e) {
       _gallery = null;
@@ -99,7 +114,8 @@ class Showcase {
     });
   }
 
-  Future<List<ReadyDesign>> designs({bool refresh = false}) {
+  Future<List<ReadyDesign>> designs({bool refresh = false, int offset = 0}) {
+    if (offset > 0) return _loadDesigns(offset);
     if (refresh) _designs = null;
     return _designs ??= _loadDesigns().catchError((Object e) {
       _designs = null;
@@ -120,13 +136,17 @@ class Showcase {
     ];
   }
 
-  Future<List<GalleryProject>> _loadGallery() async {
+  Future<List<GalleryProject>> _loadGallery([int offset = 0]) async {
     if (!AppConfig.hasBackend) return const [];
     final rows = await Supabase.instance.client
         .from('gallery_projects')
-        .select('*, gallery_photos(path, stage, caption, sort)')
+        .select(
+          'id,title,kind,services,area_m2,level,location,duration_weeks,cost_usd,story, gallery_photos(path, stage, caption, sort)',
+        )
         .order('sort')
         .order('created_at', ascending: false)
+        .order('id')
+        .range(offset, offset + 19)
         .timeout(AppConfig.requestTimeout);
     return [
       for (final r in rows)
@@ -146,13 +166,15 @@ class Showcase {
     ];
   }
 
-  Future<List<ReadyDesign>> _loadDesigns() async {
+  Future<List<ReadyDesign>> _loadDesigns([int offset = 0]) async {
     if (!AppConfig.hasBackend) return const [];
     final rows = await Supabase.instance.client
         .from('designs')
-        .select('*, design_photos(path, caption, sort)')
+        .select('id,title,room,style,level,description, design_photos(path, caption, sort)')
         .order('sort')
         .order('created_at', ascending: false)
+        .order('id')
+        .range(offset, offset + 19)
         .timeout(AppConfig.requestTimeout);
     return [
       for (final r in rows)

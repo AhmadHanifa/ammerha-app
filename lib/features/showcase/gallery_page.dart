@@ -1,3 +1,4 @@
+import '../../widgets/more_results.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -42,16 +43,17 @@ class _GalleryPageState extends State<GalleryPage> {
                   ShowcaseCard(
                     imageUrl: p.cover?.url,
                     title: p.title,
-                    subtitle: [
-                      p.workLabel,
-                      if (p.area != null) '${p.area} م²',
-                      if (p.level != null) p.level!.label,
-                    ].join(' · '),
+                    subtitle: [p.workLabel, if (p.area != null) '${p.area} م²', if (p.level != null) p.level!.label].join(' · '),
                     height: 190,
                     onTap: () => context.push('/gallery/item', extra: p),
                   ),
                   const SizedBox(height: 14),
                 ],
+              MoreResults(
+                items: snap.data,
+                load: (offset) => Showcase.instance.gallery(offset: offset),
+                onLoaded: (items) => setState(() => _projects = Future.value(items)),
+              ),
             ],
           ),
         ),
@@ -222,7 +224,12 @@ class _PhotoCarouselState extends State<PhotoCarousel> {
   @override
   Widget build(BuildContext context) {
     final photos = widget.photos;
-    if (photos.isEmpty) return SizedBox(height: widget.height, child: const NetImage(null, radius: AppRadius.cardLarge));
+    if (photos.isEmpty) {
+      return SizedBox(
+        height: widget.height,
+        child: const NetImage(null, radius: AppRadius.cardLarge),
+      );
+    }
     final stage = photoStageLabels[photos[_index].stage];
     return Column(
       children: [

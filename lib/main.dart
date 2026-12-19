@@ -1,3 +1,5 @@
+import 'package:sentry_flutter/sentry_flutter.dart';
+import 'network.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -9,22 +11,40 @@ import 'app/config.dart';
 import 'app/router.dart';
 import 'app/theme.dart';
 import 'services/analytics.dart';
-import 'services/customer.dart';
 import 'services/partner.dart';
 import 'services/push.dart';
 import 'services/requests_store.dart';
 import 'widgets/intro.dart';
 
 Future<void> main() async {
+  const dsn = String.fromEnvironment('SENTRY_DSN');
+  if (dsn.isEmpty) return launch();
+  try {
+    await SentryFlutter.init((options) {
+      options.dsn = dsn;
+      options.sendDefaultPii = false;
+      options.maxBreadcrumbs = 0;
+      options.tracesSampleRate = 0;
+    });
+  } catch (_) {
+    /* Monitoring is optional. */
+  }
+  await launch();
+}
+
+Future<void> launch() async {
   WidgetsFlutterBinding.ensureInitialized();
   // The font is bundled; Google's servers may be slow or blocked in Syria.
   GoogleFonts.config.allowRuntimeFetching = false;
   if (AppConfig.hasBackend) {
-    await Supabase.initialize(url: AppConfig.supabaseUrl, publishableKey: AppConfig.supabasePublishableKey);
+    await Supabase.initialize(
+      httpClient: boundedClient(),
+      url: AppConfig.supabaseUrl,
+      publishableKey: AppConfig.supabasePublishableKey,
+    );
     unawaited(Analytics.instance.init(Supabase.instance.client));
     unawaited(Partner.instance.load(Supabase.instance.client));
     unawaited(Push.instance.init(Supabase.instance.client));
-    unawaited(Customer.instance.ensureSignedIn());
   }
   unawaited(RequestsStore.instance.load());
   runApp(const AmmerhaApp());

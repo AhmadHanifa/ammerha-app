@@ -1,3 +1,4 @@
+import '../../widgets/more_results.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -29,7 +30,10 @@ class _DesignsPageState extends State<DesignsPage> {
           future: _designs,
           builder: (context, snap) {
             final all = snap.data ?? const <ReadyDesign>[];
-            final rooms = [for (final r in roomLabels.keys) if (all.any((d) => d.room == r)) r];
+            final rooms = [
+              for (final r in roomLabels.keys)
+                if (all.any((d) => d.room == r)) r,
+            ];
             final shown = _room == null ? all : all.where((d) => d.room == _room).toList();
             return ListView(
               padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
@@ -76,6 +80,11 @@ class _DesignsPageState extends State<DesignsPage> {
                         ),
                     ],
                   ),
+                MoreResults(
+                  items: snap.data,
+                  load: (offset) => Showcase.instance.designs(offset: offset),
+                  onLoaded: (items) => setState(() => _designs = Future.value(items)),
+                ),
               ],
             );
           },

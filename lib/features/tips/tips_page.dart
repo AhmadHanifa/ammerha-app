@@ -1,3 +1,4 @@
+import '../../widgets/more_results.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -33,17 +34,20 @@ class _TipsPageState extends State<TipsPage> {
           for (final a in all)
             if ((_category == null || a.category == _category) && (_service == null || a.service == _service)) a,
         ];
-        final categories = [for (final c in articleCategoryLabels.keys) if (all.any((a) => a.category == c)) c];
-        final services = [for (final s in Service.values) if (all.any((a) => a.service == s.key)) s];
+        final categories = [
+          for (final c in articleCategoryLabels.keys)
+            if (all.any((a) => a.category == c)) c,
+        ];
+        final services = [
+          for (final s in Service.values)
+            if (all.any((a) => a.service == s.key)) s,
+        ];
         return ListView(
           padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
           children: [
             const ScreenHeader(title: 'نصايح'),
             const SizedBox(height: 4),
-            Text(
-              'شو تسأل، شو تفحص، وشو تكتب، لحتى ما حدا يضحك عليك.',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
+            Text('شو تسأل، شو تفحص، وشو تكتب، لحتى ما حدا يضحك عليك.', style: Theme.of(context).textTheme.bodySmall),
             const SizedBox(height: 14),
             if (categories.length > 1)
               SizedBox(
@@ -88,6 +92,11 @@ class _TipsPageState extends State<TipsPage> {
               )
             else
               for (final a in shown) ...[_ArticleCard(article: a), const SizedBox(height: 10)],
+            MoreResults(
+              items: snap.data,
+              load: (offset) => Showcase.instance.articles(offset: offset),
+              onLoaded: (items) => setState(() => _articles = Future.value(items)),
+            ),
           ],
         );
       },

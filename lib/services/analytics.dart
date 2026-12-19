@@ -61,17 +61,22 @@ class Analytics with WidgetsBindingObserver {
     }
 
     _db = db;
-    try {
-      await db.rpc(
-        'register_device',
-        params: {'p_id': deviceId, 'p_platform': platform, 'p_os_version': os, 'p_app_version': _appVersion, 'p_model': model},
-      );
-    } catch (_) {
-      // Offline: track_events retries later; registration repeats next launch.
+    final registration = '$deviceId:$_appVersion';
+    final age = DateTime.now().millisecondsSinceEpoch - (prefs.getInt('registeredAt') ?? 0);
+    if (prefs.getString('registered') != registration || age < 0 || age >= 86400000) {
+      try {
+        await db.rpc(
+          'register_device',
+          params: {'p_id': deviceId, 'p_platform': platform, 'p_os_version': os, 'p_app_version': _appVersion, 'p_model': model},
+        );
+        await prefs.setString('registered', registration);
+        await prefs.setInt('registeredAt', DateTime.now().millisecondsSinceEpoch);
+      } catch (_) {
+        // Offline: track_events retries later; registration repeats next launch.
+      }
     }
-
     WidgetsBinding.instance.addObserver(this);
-    _timer = Timer.periodic(const Duration(seconds: 30), (_) => flush());
+    _timer = Timer.periodic(const Duration(minutes: 2), (_) => flush());
     unawaited(flush());
   }
 
@@ -113,6 +118,11 @@ class Analytics with WidgetsBindingObserver {
     if (_stack.isEmpty || start == null) return;
     _segmentStart = null;
     final screen = _stack.last;
+    // Stable 10% device sample. Business actions are always retained.
+    if (!const bool.fromEnvironment('FULL_SCREEN_STATS') &&
+        (int.tryParse(deviceId?.split('-').first ?? '', radix: 16) ?? 0) % 10 != 0) {
+      return;
+    }
     _add({
       'name': 'screen_view',
       'screen': screen.name,

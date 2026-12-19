@@ -1,3 +1,4 @@
+import 'webp.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
@@ -49,23 +50,27 @@ abstract final class Pro {
   });
 
   static Future<void> uploadPhoto(String providerId, XFile photo) async {
-    final path = 'providers/$providerId/profile-${const Uuid().v4()}.jpg';
-    await _db.storage.from('public-media').uploadBinary(
-      path,
-      await photo.readAsBytes(),
-      fileOptions: const FileOptions(contentType: 'image/jpeg'),
-    );
+    final path = 'providers/$providerId/profile-${const Uuid().v4()}.webp';
+    await _db.storage
+        .from('public-media')
+        .uploadBinary(
+          path,
+          await toWebp(photo),
+          fileOptions: const FileOptions(cacheControl: '2592000', contentType: 'image/webp'),
+        );
     await _call<void>('set_provider_files', {'p_photo_path': path});
   }
 
   static Future<void> addWorkPhotos(String providerId, List<XFile> photos) async {
     for (final photo in photos) {
-      final path = 'providers/$providerId/work-${const Uuid().v4()}.jpg';
-      await _db.storage.from('public-media').uploadBinary(
-        path,
-        await photo.readAsBytes(),
-        fileOptions: const FileOptions(contentType: 'image/jpeg'),
-      );
+      final path = 'providers/$providerId/work-${const Uuid().v4()}.webp';
+      await _db.storage
+          .from('public-media')
+          .uploadBinary(
+            path,
+            await toWebp(photo),
+            fileOptions: const FileOptions(cacheControl: '2592000', contentType: 'image/webp'),
+          );
       await _call<String>('add_provider_photo', {'p_path': path});
     }
   }
@@ -80,20 +85,16 @@ abstract final class Pro {
   }
 
   static Future<void> uploadCertificate(String providerId, XFile file) async {
-    final path = '$providerId/certificate-${const Uuid().v4()}.jpg';
-    await _db.storage.from('provider-docs').uploadBinary(
-      path,
-      await file.readAsBytes(),
-      fileOptions: const FileOptions(contentType: 'image/jpeg'),
-    );
+    final path = '$providerId/certificate-${const Uuid().v4()}.webp';
+    await _db.storage
+        .from('provider-docs')
+        .uploadBinary(path, await toWebp(file), fileOptions: const FileOptions(contentType: 'image/webp'));
     await _call<void>('set_provider_files', {'p_certificate_path': path});
   }
 
   /// A new phone: the code the team gave from the dashboard.
-  static Future<void> claimLink(String code) => _call<void>('claim_provider_link', {
-    'p_code': code.trim(),
-    'p_device_id': Analytics.instance.deviceId,
-  });
+  static Future<void> claimLink(String code) =>
+      _call<void>('claim_provider_link', {'p_code': code.trim(), 'p_device_id': Analytics.instance.deviceId});
 
   static Future<List<JobSummary>> jobs() async {
     final rows = await _call<List>('my_jobs');
@@ -135,11 +136,11 @@ abstract final class Pro {
   }) async {
     var done = 0;
     for (final photo in photos) {
-      final path = '$requestId/$category/${const Uuid().v4()}.jpg';
+      final path = '$requestId/$category/${const Uuid().v4()}.webp';
       try {
         await _db.storage
             .from('home-files')
-            .uploadBinary(path, await photo.readAsBytes(), fileOptions: const FileOptions(contentType: 'image/jpeg'))
+            .uploadBinary(path, await toWebp(photo), fileOptions: const FileOptions(contentType: 'image/webp'))
             .timeout(const Duration(seconds: 60));
         await _db.rpc(
           'provider_add_media',
@@ -160,11 +161,8 @@ abstract final class Pro {
     return done;
   }
 
-  static Future<void> updateClaim(String claimId, String status, {DateTime? visitAt, String? note}) =>
-      _call<void>('provider_update_claim', {
-        'p_claim_id': claimId,
-        'p_status': status,
-        'p_visit_at': visitAt?.toUtc().toIso8601String(),
-        'p_note': note,
-      });
+  static Future<void> updateClaim(String claimId, String status, {DateTime? visitAt, String? note}) => _call<void>(
+    'provider_update_claim',
+    {'p_claim_id': claimId, 'p_status': status, 'p_visit_at': visitAt?.toUtc().toIso8601String(), 'p_note': note},
+  );
 }

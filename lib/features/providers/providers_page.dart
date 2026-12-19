@@ -1,3 +1,4 @@
+import '../../widgets/more_results.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -39,7 +40,10 @@ class _ProvidersPageState extends State<ProvidersPage> {
           future: _providers,
           builder: (context, snap) {
             final all = snap.data ?? const <Provider>[];
-            final kinds = [for (final k in providerKindLabels.keys) if (all.any((p) => p.kind == k)) k];
+            final kinds = [
+              for (final k in providerKindLabels.keys)
+                if (all.any((p) => p.kind == k)) k,
+            ];
             final shown = _kind == null ? all : all.where((p) => p.kind == _kind).toList();
             return ListView(
               padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
@@ -55,7 +59,11 @@ class _ProvidersPageState extends State<ProvidersPage> {
                   Wrap(
                     spacing: 8,
                     children: [
-                      ChoiceChip(label: const Text('الكل'), selected: _kind == null, onSelected: (_) => setState(() => _kind = null)),
+                      ChoiceChip(
+                        label: const Text('الكل'),
+                        selected: _kind == null,
+                        onSelected: (_) => setState(() => _kind = null),
+                      ),
                       for (final k in kinds)
                         ChoiceChip(
                           label: Text(switch (k) {
@@ -78,6 +86,11 @@ class _ProvidersPageState extends State<ProvidersPage> {
                   )
                 else
                   for (final p in shown) ...[ProviderTile(provider: p), const SizedBox(height: 10)],
+                MoreResults(
+                  items: snap.data,
+                  load: (offset) => Showcase.instance.providers(offset: offset),
+                  onLoaded: (items) => setState(() => _providers = Future.value(items)),
+                ),
               ],
             );
           },
@@ -118,7 +131,12 @@ class ProviderTile extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                      Text(
+                        p.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                      ),
                       Text(
                         [p.role, if (p.area != null) p.area!].join(' · '),
                         maxLines: 1,
@@ -185,16 +203,20 @@ class _ProviderPageState extends State<ProviderPage> {
     if (details == null || !mounted) return;
     try {
       await Customer.instance.ensureSignedIn();
-      final json = await Supabase.instance.client.rpc(
-        'contact_provider',
-        params: {
-          'p_device_id': await Analytics.instance.ensureDeviceId(),
-          'p_provider_id': p.id,
-          'p_name': details.name,
-          'p_whatsapp': details.phone,
-          'p_note': details.note,
-        },
-      ).timeout(AppConfig.requestTimeout) as Map<String, dynamic>;
+      final json =
+          await Supabase.instance.client
+                  .rpc(
+                    'contact_provider',
+                    params: {
+                      'p_device_id': await Analytics.instance.ensureDeviceId(),
+                      'p_provider_id': p.id,
+                      'p_name': details.name,
+                      'p_whatsapp': details.phone,
+                      'p_note': details.note,
+                    },
+                  )
+                  .timeout(AppConfig.requestTimeout)
+              as Map<String, dynamic>;
       final number = (json['request_no'] as num).toInt();
       if (RequestsStore.instance.items.every((r) => r.number != number)) {
         await RequestsStore.instance.add(
@@ -213,11 +235,7 @@ class _ProviderPageState extends State<ProviderPage> {
       Analytics.instance.track('provider_contacted', {'provider': p.id, 'request_no': number});
       final opened = await openChat(
         json['provider_phone'] as String,
-        [
-          'مرحبا ${p.name}، شفت صفحتك على تطبيق عمّرها.',
-          'رقم طلبي: $number',
-          if (details.note != null) details.note!,
-        ].join('\n'),
+        ['مرحبا ${p.name}، شفت صفحتك على تطبيق عمّرها.', 'رقم طلبي: $number', if (details.note != null) details.note!].join('\n'),
       );
       if (!opened) {
         messenger.showSnackBar(const SnackBar(content: Text('ما انفتح الواتساب. طلبك محفوظ بـ"طلباتي".')));
@@ -238,7 +256,10 @@ class _ProviderPageState extends State<ProviderPage> {
 
   void _ask() {
     final p = widget.provider;
-    final services = {for (final s in Service.values) if (p.services.contains(s.key)) s};
+    final services = {
+      for (final s in Service.values)
+        if (p.services.contains(s.key)) s,
+    };
     context.push(
       '/calculator',
       extra: services.isEmpty || p.kind != 'technician'
@@ -271,17 +292,17 @@ class _ProviderPageState extends State<ProviderPage> {
                           children: [
                             Text(p.role, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
                             Text(
-                              [
-                                p.kindLabel,
-                                if (p.area != null) p.area!,
-                                if (p.years != null) 'خبرة ${p.years} سنة',
-                              ].join(' · '),
+                              [p.kindLabel, if (p.area != null) p.area!, if (p.years != null) 'خبرة ${p.years} سنة'].join(' · '),
                               style: text.bodySmall,
                             ),
                             if (p.verified)
                               const Padding(
                                 padding: EdgeInsets.only(top: 4),
-                                child: Pill(label: 'موثّق من عمّرها', background: AppColors.primaryTint, foreground: AppColors.primaryDark),
+                                child: Pill(
+                                  label: 'موثّق من عمّرها',
+                                  background: AppColors.primaryTint,
+                                  foreground: AppColors.primaryDark,
+                                ),
                               ),
                           ],
                         ),
@@ -368,7 +389,11 @@ class _Stat extends StatelessWidget {
         child: Column(
           children: [
             Text(value, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-            Text(label, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: AppColors.inkSoft)),
+            Text(
+              label,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 12, color: AppColors.inkSoft),
+            ),
           ],
         ),
       ),
@@ -399,10 +424,7 @@ class ReviewCard extends StatelessWidget {
               ],
             ),
             if (r.workLabel.isNotEmpty) Text(r.workLabel, style: Theme.of(context).textTheme.bodySmall),
-            if (r.comment != null) ...[
-              const SizedBox(height: 4),
-              Text(r.comment!, style: const TextStyle(fontSize: 15)),
-            ],
+            if (r.comment != null) ...[const SizedBox(height: 4), Text(r.comment!, style: const TextStyle(fontSize: 15))],
             const SizedBox(height: 6),
             Wrap(
               spacing: 6,

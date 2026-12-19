@@ -1,3 +1,4 @@
+import 'webp.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
@@ -29,10 +30,7 @@ abstract final class HomeFiles {
     final urls = <String, String>{};
     if (paths.isNotEmpty) {
       try {
-        final signed = await _db.storage
-            .from('home-files')
-            .createSignedUrlsResult(paths, 3600)
-            .timeout(AppConfig.requestTimeout);
+        final signed = await _db.storage.from('home-files').createSignedUrlsResult(paths, 3600).timeout(AppConfig.requestTimeout);
         for (final s in signed.whereType<SignedUrlSuccess>()) {
           urls[s.path] = s.signedUrl;
         }
@@ -75,11 +73,11 @@ abstract final class HomeFiles {
   }) async {
     final claimId = await _call<String>('open_claim', {'p_request_no': number, 'p_description': description});
     for (final photo in photos) {
-      final path = '$requestId/claim/${const Uuid().v4()}.jpg';
+      final path = '$requestId/claim/${const Uuid().v4()}.webp';
       try {
         await _db.storage
             .from('home-files')
-            .uploadBinary(path, await photo.readAsBytes(), fileOptions: const FileOptions(contentType: 'image/jpeg'))
+            .uploadBinary(path, await toWebp(photo), fileOptions: const FileOptions(contentType: 'image/webp'))
             .timeout(const Duration(seconds: 60));
         await _db.rpc('add_claim_photo', params: {'p_claim_id': claimId, 'p_path': path});
       } catch (_) {
@@ -101,11 +99,11 @@ abstract final class HomeFiles {
     if (photos.isEmpty || !await Customer.instance.ensureSignedIn()) return 0;
     var done = 0;
     for (final photo in photos) {
-      final path = '$requestId/intake/${const Uuid().v4()}.jpg';
+      final path = '$requestId/intake/${const Uuid().v4()}.webp';
       try {
         await _db.storage
             .from('home-files')
-            .uploadBinary(path, await photo.readAsBytes(), fileOptions: const FileOptions(contentType: 'image/jpeg'))
+            .uploadBinary(path, await toWebp(photo), fileOptions: const FileOptions(contentType: 'image/webp'))
             .timeout(const Duration(seconds: 60));
         await _db.rpc('add_intake_photo', params: {'p_request_no': number, 'p_path': path});
         done++;

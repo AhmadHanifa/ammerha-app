@@ -1,4 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
     <application
         android:label="عمّرها"
         android:name="${applicationName}"
@@ -48,3 +49,4 @@
         </intent>
     </queries>
 </manifest>
+

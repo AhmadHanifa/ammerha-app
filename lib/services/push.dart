@@ -38,7 +38,7 @@ class Push {
           messagingSenderId: AppConfig.firebaseSenderId,
           projectId: AppConfig.firebaseProjectId,
         ),
-      );
+      ).timeout(AppConfig.requestTimeout);
     } catch (_) {
       return; // Firebase unreachable or misconfigured: the app works without push.
     }
@@ -52,12 +52,16 @@ class Push {
     // installation id for a different send path.
     // ignore: deprecated_member_use
     messaging.onTokenRefresh.listen((token) => _save(token, enabled: true));
-    final initial = await messaging.getInitialMessage();
-    if (initial != null) _open(initial.data['screen']);
+    try {
+      final initial = await messaging.getInitialMessage().timeout(AppConfig.requestTimeout);
+      if (initial != null) _open(initial.data['screen']);
 
-    // Allowed before (or Android below 13, where it is on by default).
-    final settings = await messaging.getNotificationSettings();
-    if (settings.authorizationStatus == AuthorizationStatus.authorized) await _saveCurrent(enabled: true);
+      // Allowed before (or Android below 13, where it is on by default).
+      final settings = await messaging.getNotificationSettings().timeout(AppConfig.requestTimeout);
+      if (settings.authorizationStatus == AuthorizationStatus.authorized) await _saveCurrent(enabled: true);
+    } catch (_) {
+      return;
+    }
   }
 
   /// Asks once, at a moment the person sees why: after a result or a request.
@@ -84,10 +88,17 @@ class Push {
     final db = _db;
     if (db == null || token == null) return;
     try {
-      await db.rpc(
-        'set_push_token',
-        params: {'p_device_id': await Analytics.instance.ensureDeviceId(), 'p_token': token, 'p_enabled': enabled},
-      ).timeout(AppConfig.requestTimeout);
+      final prefs = await SharedPreferences.getInstance();
+      final id = await Analytics.instance.ensureDeviceId();
+      final signature = '$id/$enabled/${token.hashCode}';
+      final now = DateTime.now().millisecondsSinceEpoch;
+      final age = now - (prefs.getInt('push.savedAt') ?? 0);
+      if (prefs.getString('push.signature') == signature && age >= 0 && age < 86400000) return;
+      await db
+          .rpc('set_push_token', params: {'p_device_id': id, 'p_token': token, 'p_enabled': enabled})
+          .timeout(AppConfig.requestTimeout);
+      await prefs.setString('push.signature', signature);
+      await prefs.setInt('push.savedAt', now);
     } catch (_) {
       // Offline: saved again next launch.
     }
