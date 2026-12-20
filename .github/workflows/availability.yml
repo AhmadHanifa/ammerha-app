@@ -1,0 +1,25 @@
+name: Ammerha availability
+on:
+  schedule:
+    - cron: '11,41 * * * *'
+  workflow_dispatch:
+permissions: {}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Dashboard
+        run: |
+          curl -fsS --max-time 15 --retry 2 https://ammerha-app.pages.dev/ -o index.html
+          grep -q flutter_bootstrap index.html
+      - name: Database and daily snapshot
+        if: always()
+        env:
+          URL: ${{ secrets.SUPABASE_URL }}
+          KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          for rpc in health_ping ammerha_backup_ok; do
+            echo "$rpc"
+            curl -fsS --max-time 15 --retry 2 -H "apikey: $KEY" -H 'Content-Type: application/json' -d '{}' "${URL%/}/rest/v1/rpc/$rpc" | jq -e '. == true'
+          done
