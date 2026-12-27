@@ -107,10 +107,11 @@ class RequestsStore extends ChangeNotifier {
       if (await Customer.instance.ensureSignedIn()) {
         _summaries = {for (final s in await HomeFiles.myRequests()) s.number: s};
       } else {
-        final rows = await Supabase.instance.client.rpc(
-          'my_request_status',
-          params: {'p_device_id': await Analytics.instance.ensureDeviceId()},
-        ).timeout(AppConfig.requestTimeout) as List;
+        final rows =
+            await Supabase.instance.client
+                    .rpc('my_request_status', params: {'p_device_id': await Analytics.instance.ensureDeviceId()})
+                    .timeout(AppConfig.requestTimeout)
+                as List;
         _summaries = {
           for (final r in rows.cast<Map<String, dynamic>>())
             (r['request_no'] as num).toInt(): RequestSummary.fromJson({...r, 'kind': 'full'}),
@@ -132,6 +133,16 @@ class RequestsStore extends ChangeNotifier {
         ? []
         : [for (final json in jsonDecode(saved) as List) SavedRequest.fromJson(json as Map<String, dynamic>)];
     notifyListeners();
+  }
+
+  Future<void> mergeRecovered(List<SavedRequest> recovered) async {
+    final byNo = {for (final r in _items) r.number: r};
+    _items = [for (final r in recovered) byNo[r.number] ?? r];
+    _summaries.clear();
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_key, jsonEncode([for (final r in _items) r.toJson()]));
+    await refreshStatuses();
   }
 
   Future<void> add(SavedRequest request) async {

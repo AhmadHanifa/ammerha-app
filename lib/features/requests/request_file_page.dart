@@ -1,3 +1,4 @@
+import '../work/work.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -164,6 +165,7 @@ class _RequestFilePageState extends State<RequestFilePage> {
 
     return [
       _Summary(file: f),
+      if (extras?.provider != null) WorkLink(f.number, f.media, _reload),
       if (extras?.provider case final p?) ...[
         title('مين عم يشتغل'),
         AppCard(
@@ -196,11 +198,17 @@ class _RequestFilePageState extends State<RequestFilePage> {
         ] else
           Container(
             padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(color: AppColors.primaryTint, borderRadius: BorderRadius.circular(AppRadius.card + 2)),
+            decoration: BoxDecoration(
+              color: AppColors.primaryTint,
+              borderRadius: BorderRadius.circular(AppRadius.card + 2),
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('كيف كان الشغل مع ${extras.provider!.name}؟', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                Text(
+                  'كيف كان الشغل مع ${extras.provider!.name}؟',
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                ),
                 const SizedBox(height: 4),
                 const Text(
                   'تقييمك بيساعد غيرك يختار، وبيكبّر سمعة اللي اشتغل منيح.',
@@ -267,10 +275,7 @@ class _RequestFilePageState extends State<RequestFilePage> {
       if (materials.isNotEmpty) ...[
         title('تأكيد المواد', hint: 'تأكد إنو المواد اللي وصلت هي اللي اتفقتوا عليها.'),
         for (final m in materials) ...[
-          _MaterialTile(
-            media: m,
-            onConfirm: () => _run(() => HomeFiles.confirmMaterial(m.id), 'تأكدت من المواد'),
-          ),
+          _MaterialTile(media: m, onConfirm: () => _run(() => HomeFiles.confirmMaterial(m.id), 'تأكدت من المواد')),
           const SizedBox(height: 8),
         ],
       ],
@@ -327,10 +332,7 @@ class _RequestFilePageState extends State<RequestFilePage> {
       ],
       if (extras != null && !f.isInspection && (extras.canClaim || extras.claims.isNotEmpty)) ...[
         title('الضمان', hint: extras.canClaim ? 'إذا صار شي بالشغل خلال مدة الضمان، بلّغ من هون.' : null),
-        for (final c in extras.claims) ...[
-          _ClaimTile(claim: c),
-          const SizedBox(height: 8),
-        ],
+        for (final c in extras.claims) ...[_ClaimTile(claim: c), const SizedBox(height: 8)],
         if (claimPhotos.isNotEmpty) ...[
           PhotoStrip(urls: [for (final m in claimPhotos) m.url]),
           const SizedBox(height: 8),
@@ -479,10 +481,15 @@ class _StageCard extends StatelessWidget {
                 ),
                 child: s.status == 'approved'
                     ? const Icon(Icons.check_rounded, size: 16, color: Colors.white)
-                    : Text('$index', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.primaryDark)),
+                    : Text(
+                        '$index',
+                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.primaryDark),
+                      ),
               ),
               const SizedBox(width: 10),
-              Expanded(child: Text(s.title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600))),
+              Expanded(
+                child: Text(s.title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+              ),
               Pill(label: s.label, background: bg, foreground: fg),
             ],
           ),
@@ -565,7 +572,10 @@ class _MaterialTile extends StatelessWidget {
           else if (m.needsConfirmation)
             FilledButton(
               onPressed: onConfirm,
-              style: FilledButton.styleFrom(minimumSize: const Size(0, 40), padding: const EdgeInsets.symmetric(horizontal: 14)),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(0, 40),
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+              ),
               child: const Text('تأكدت'),
             ),
         ],
@@ -614,7 +624,9 @@ class _ReportCard extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Expanded(child: Text(issue.title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600))),
+                    Expanded(
+                      child: Text(issue.title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                    ),
                     Pill(
                       label: issue.severityLabel,
                       background: issue.severity == 'high' ? const Color(0xFFF6E3E0) : AppColors.lineSoft,
@@ -665,7 +677,10 @@ class _CertificateCard extends StatelessWidget {
             children: [
               Icon(Icons.workspace_premium_rounded, color: Colors.white),
               SizedBox(width: 8),
-              Text('شقة موثّقة من عمّرها', style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w700)),
+              Text(
+                'شقة موثّقة من عمّرها',
+                style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w700),
+              ),
             ],
           ),
           const SizedBox(height: 10),
@@ -848,7 +863,9 @@ class _ReviewSheetState extends State<_ReviewSheet> {
           children: [
             Text('قيّم ${widget.providerName}', style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 12),
-            Center(child: Stars(value: _rating, size: 40, onChanged: (v) => setState(() => _rating = v))),
+            Center(
+              child: Stars(value: _rating, size: 40, onChanged: (v) => setState(() => _rating = v)),
+            ),
             const SizedBox(height: 12),
             _row('الالتزام بالمواعيد', _punctuality, (v) => setState(() => _punctuality = v)),
             _row('النضافة', _cleanliness, (v) => setState(() => _cleanliness = v)),
@@ -874,7 +891,10 @@ class _ReviewSheetState extends State<_ReviewSheet> {
               maxLength: 500,
               decoration: const InputDecoration(hintText: 'كلمتين عن الشغل (اختياري)'),
             ),
-            FilledButton(onPressed: _rating == 0 || _busy ? null : _send, child: Text(_busy ? 'عم نبعت…' : 'ابعت التقييم')),
+            FilledButton(
+              onPressed: _rating == 0 || _busy ? null : _send,
+              child: Text(_busy ? 'عم نبعت…' : 'ابعت التقييم'),
+            ),
           ],
         ),
       ),
@@ -944,7 +964,10 @@ class _ClaimSheetState extends State<_ClaimSheet> {
           children: [
             Text('شو المشكلة؟', style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 4),
-            Text('بتوصل للفريق مع صورك، وبيتواصلوا معك ليحددوا موعد التصليح.', style: Theme.of(context).textTheme.bodySmall),
+            Text(
+              'بتوصل للفريق مع صورك، وبيتواصلوا معك ليحددوا موعد التصليح.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
             const SizedBox(height: 12),
             TextField(
               controller: _text,
@@ -955,7 +978,12 @@ class _ClaimSheetState extends State<_ClaimSheet> {
               onChanged: (_) => setState(() {}),
               decoration: const InputDecoration(hintText: 'مثلاً: بلّش النش بحيط الحمام من أسبوع'),
             ),
-            PhotoPickerField(photos: _photos, onChanged: (p) => setState(() => _photos = p), max: 6, hint: 'صوّر المشكلة'),
+            PhotoPickerField(
+              photos: _photos,
+              onChanged: (p) => setState(() => _photos = p),
+              max: 6,
+              hint: 'صوّر المشكلة',
+            ),
             const SizedBox(height: 16),
             FilledButton(
               onPressed: _text.text.trim().length < 3 || _busy ? null : _send,

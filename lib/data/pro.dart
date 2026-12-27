@@ -91,6 +91,7 @@ class JobSummary {
     this.area,
     this.place,
     this.stages = 0,
+    this.workWaiting = false,
     this.openClaims = 0,
   });
 
@@ -104,6 +105,7 @@ class JobSummary {
     area: j['area_m2'] as num?,
     place: j['area_text'] as String?,
     stages: (j['stages'] as num? ?? 0).toInt(),
+    workWaiting: j['work_waiting'] == true,
     openClaims: (j['open_claims'] as num? ?? 0).toInt(),
   );
 
@@ -116,6 +118,7 @@ class JobSummary {
   final num? area;
   final String? place;
   final int stages;
+  final bool workWaiting;
   final int openClaims;
 
   String get title => switch (kind) {

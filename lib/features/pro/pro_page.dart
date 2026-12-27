@@ -1,3 +1,4 @@
+import '../work/work.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -35,6 +36,28 @@ class _ProPageState extends State<ProPage> {
                 padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
                 children: [
                   ScreenHeader(title: 'شغلاتي', onBack: _back),
+                  PopupMenuButton<bool>(
+                    onSelected: (v) async {
+                      try {
+                        await api('pro_available', {'p_available': v});
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(
+                            context,
+                          ).showSnackBar(const SnackBar(content: Text('تم حفظ الاختيار. تحديث الدليل قد يتأخر.')));
+                        }
+                      } catch (e) {
+                        if (context.mounted) problem(context, e);
+                      }
+                    },
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(value: true, child: Text('متاح')),
+                      PopupMenuItem(value: false, child: Text('مشغول')),
+                    ],
+                    child: const ListTile(
+                      title: Text('تعديل التفرغ لاستقبال طلبات'),
+                      trailing: Icon(Icons.expand_more),
+                    ),
+                  ),
                   const SizedBox(height: 8),
                   Align(
                     alignment: AlignmentDirectional.centerStart,
@@ -106,6 +129,11 @@ class _JobTile extends StatelessWidget {
                 [if (j.area != null) '${j.area} م²', if (j.place != null) j.place!, '${j.stages} مراحل'].join(' · '),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
+              if (j.workWaiting)
+                const Text(
+                  'دفعة بانتظار تأكيدك',
+                  style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold),
+                ),
               if (j.openClaims > 0)
                 const Padding(
                   padding: EdgeInsets.only(top: 4),

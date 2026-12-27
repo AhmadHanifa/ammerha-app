@@ -20,6 +20,7 @@ class Provider {
     this.bio,
     this.photoUrl,
     this.years,
+    this.available = false,
     this.verified = false,
     this.rating,
   });
@@ -42,6 +43,7 @@ class Provider {
   final String? bio;
   final String? photoUrl;
   final int? years;
+  final bool available;
   final bool verified;
   final num? rating;
 
@@ -150,7 +152,9 @@ class RequestExtras {
       review: j['review'] == null
           ? null
           : ProviderReview.fromJson({...j['review'] as Map<String, dynamic>, 'work': null}),
-      claims: [for (final c in ((j['claims'] as List?) ?? const []).cast<Map<String, dynamic>>()) WarrantyClaim.fromJson(c)],
+      claims: [
+        for (final c in ((j['claims'] as List?) ?? const []).cast<Map<String, dynamic>>()) WarrantyClaim.fromJson(c),
+      ],
       canReview: j['can_review'] == true,
       canClaim: j['can_claim'] == true,
     );

@@ -1,3 +1,4 @@
+import 'directory.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../app/config.dart';
@@ -13,6 +14,7 @@ class Showcase {
   Future<List<GalleryProject>>? _gallery;
   Future<List<ReadyDesign>>? _designs;
   Future<List<Provider>>? _providers;
+  DateTime? _expires;
   Future<List<Article>>? _articles;
 
   Future<List<Article>> articles({bool refresh = false, int offset = 0}) {
@@ -51,8 +53,11 @@ class Showcase {
 
   Future<List<Provider>> providers({bool refresh = false, int offset = 0}) {
     if (offset > 0) return _loadProviders(offset);
-    if (refresh) _providers = null;
-    return _providers ??= _loadProviders().catchError((Object e) {
+    if (refresh || _expires?.isAfter(DateTime.now()) != true) {
+      _providers = null;
+      _expires = DateTime.now().add(const Duration(minutes: 30));
+    }
+    return _providers ??= _loadProviders(0, refresh).catchError((Object e) {
       _providers = null;
       throw e;
     });
@@ -68,20 +73,13 @@ class Showcase {
     return [for (final r in rows.cast<Map<String, dynamic>>()) ProviderReview.fromJson(r)];
   }
 
-  Future<List<Provider>> _loadProviders([int offset = 0]) async {
+  Future<List<Provider>> _loadProviders([int offset = 0, bool refresh = false]) async {
     if (!AppConfig.hasBackend) return const [];
-    final db = Supabase.instance.client;
-    List rows;
-    try {
-      rows = await db.rpc('provider_directory_page', params: {'p_offset': offset}).timeout(AppConfig.requestTimeout) as List;
-    } on PostgrestException catch (e) {
-      if (e.code != 'PGRST202' && e.code != '42883') rethrow;
-      final legacy = await db.rpc('provider_directory').timeout(AppConfig.requestTimeout) as List;
-      rows = legacy.skip(offset).take(20).toList();
-    }
+    final rows = await DirectoryCache.load(offset, refresh: refresh);
     return [
       for (final r in rows.cast<Map<String, dynamic>>())
         Provider(
+          available: r['available'] == true,
           id: r['id'] as String,
           kind: r['kind'] as String,
           name: r['name'] as String,

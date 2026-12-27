@@ -1,3 +1,4 @@
+import '../work/diary.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -36,6 +37,14 @@ class _RequestsPageState extends State<RequestsPage> {
           padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
           children: [
             const ScreenHeader(title: 'طلباتي'),
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.home_work_outlined),
+                title: const Text('دفتر صيانة البيت'),
+                subtitle: const Text('كل بيوتي • الإضافات اليدوية • استعادة ملفاتي'),
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const Diary())),
+              ),
+            ),
             const SizedBox(height: 18),
             if (items.isEmpty)
               const _Empty()

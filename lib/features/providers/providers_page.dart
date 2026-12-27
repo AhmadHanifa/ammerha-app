@@ -1,3 +1,5 @@
+import '../../services/directory.dart';
+import '../work/diary.dart';
 import '../../widgets/more_results.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -31,6 +33,21 @@ class ProvidersPage extends StatefulWidget {
 class _ProvidersPageState extends State<ProvidersPage> {
   late Future<List<Provider>> _providers = Showcase.instance.providers();
   String? _kind;
+  String query = '';
+  bool favorite = false, available = false, sorted = false;
+  void refreshSaved() {
+    if (favorite) setState(() => _providers = Favorites.read());
+  }
+
+  Future<void> toggleFavorites() async {
+    final next = !favorite;
+    setState(() {
+      favorite = next;
+      _kind = null;
+      available = false;
+      _providers = next ? Favorites.read() : Showcase.instance.providers();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -44,14 +61,52 @@ class _ProvidersPageState extends State<ProvidersPage> {
               for (final k in providerKindLabels.keys)
                 if (all.any((p) => p.kind == k)) k,
             ];
-            final shown = _kind == null ? all : all.where((p) => p.kind == _kind).toList();
+            final shown = all
+                .where(
+                  (p) => (_kind == null || p.kind == _kind) && (!available || p.available) && matchesProvider(p, query),
+                )
+                .toList();
+            if (sorted) {
+              shown.sort((a, b) => (b.rating ?? 0).compareTo(a.rating ?? 0));
+            }
             return ListView(
               padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
               children: [
-                ScreenHeader(title: 'فنيين ومهندسين', onBack: () => context.pop()),
+                ScreenHeader(title: favorite ? 'معلميني' : 'فنيين ومهندسين', onBack: () => context.pop()),
+                TextField(
+                  onChanged: (s) => setState(() => query = s),
+                  decoration: const InputDecoration(
+                    prefixIcon: Icon(Icons.search),
+                    hintText: 'الاسم أو المهنة أو المنطقة',
+                  ),
+                ),
+                Wrap(
+                  spacing: 6,
+                  children: [
+                    FilterChip(
+                      label: const Text('معلميني ♥'),
+                      selected: favorite,
+                      onSelected: (_) => toggleFavorites(),
+                    ),
+                    FilterChip(
+                      label: const Text('متاح'),
+                      selected: available,
+                      onSelected: (_) => setState(() => available = !available),
+                    ),
+                    FilterChip(
+                      label: const Text('الأعلى تقييماً'),
+                      selected: sorted,
+                      onSelected: (_) => setState(() => sorted = !sorted),
+                    ),
+                  ],
+                ),
+                if (favorite)
+                  const Text('نسخة محفوظة على هالموبايل وقت الإضافة')
+                else
+                  const Text('البحث محلي ضمن النتائج المحمّلة. حمّل المزيد لتوسيع البحث.'),
                 const SizedBox(height: 6),
                 Text(
-                  'كل رقم هون من شغل حقيقي انعمل عن طريق التطبيق: الشغلات، والتقييمات، والضمان.',
+                  'افتح بطاقة الفني لتشوف إنجازاته أو تحفظه بمعلميني.',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
                 const SizedBox(height: 14),
@@ -81,16 +136,19 @@ class _ProvidersPageState extends State<ProvidersPage> {
                 if (shown.isEmpty)
                   showcaseState(
                     snap,
-                    onRetry: () => setState(() => _providers = Showcase.instance.providers(refresh: true)),
-                    empty: 'قريباً بيطلع هون فنيين ومهندسين موثّقين بحلب.',
+                    onRetry: () => setState(
+                      () => _providers = favorite ? Favorites.read() : Showcase.instance.providers(refresh: true),
+                    ),
+                    empty: favorite ? 'ما في نتائج محفوظة لهالبحث' : 'ما في نتائج مطابقة حالياً',
                   )
                 else
                   for (final p in shown) ...[ProviderTile(provider: p), const SizedBox(height: 10)],
-                MoreResults(
-                  items: snap.data,
-                  load: (offset) => Showcase.instance.providers(offset: offset),
-                  onLoaded: (items) => setState(() => _providers = Future.value(items)),
-                ),
+                if (!favorite)
+                  MoreResults(
+                    items: snap.data,
+                    load: (offset) => Showcase.instance.providers(offset: offset),
+                    onLoaded: (items) => setState(() => _providers = Future.value(items)),
+                  ),
               ],
             );
           },
@@ -119,7 +177,12 @@ class ProviderTile extends StatelessWidget {
           side: const BorderSide(color: AppColors.line),
         ),
         child: InkWell(
-          onTap: () => context.push('/providers/item', extra: p),
+          onTap: () async {
+            await context.push('/providers/item', extra: p);
+            if (context.mounted) {
+              context.findAncestorStateOfType<_ProvidersPageState>()?.refreshSaved();
+            }
+          },
           borderRadius: BorderRadius.circular(AppRadius.card + 2),
           child: Padding(
             padding: const EdgeInsets.all(14),
@@ -202,7 +265,7 @@ class _ProviderPageState extends State<ProviderPage> {
     );
     if (details == null || !mounted) return;
     try {
-      await Customer.instance.ensureSignedIn();
+      if (!await Customer.instance.ensureSignedIn()) throw Exception('offline');
       final json =
           await Supabase.instance.client
                   .rpc(
@@ -235,7 +298,11 @@ class _ProviderPageState extends State<ProviderPage> {
       Analytics.instance.track('provider_contacted', {'provider': p.id, 'request_no': number});
       final opened = await openChat(
         json['provider_phone'] as String,
-        ['مرحبا ${p.name}، شفت صفحتك على تطبيق عمّرها.', 'رقم طلبي: $number', if (details.note != null) details.note!].join('\n'),
+        [
+          'مرحبا ${p.name}، شفت صفحتك على تطبيق عمّرها.',
+          'رقم طلبي: $number',
+          if (details.note != null) details.note!,
+        ].join('\n'),
       );
       if (!opened) {
         messenger.showSnackBar(const SnackBar(content: Text('ما انفتح الواتساب. طلبك محفوظ بـ"طلباتي".')));
@@ -281,6 +348,13 @@ class _ProviderPageState extends State<ProviderPage> {
                 padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
                 children: [
                   ScreenHeader(title: p.name, onBack: () => context.pop()),
+                  FavoriteButton(p),
+                  ListTile(
+                    leading: const Icon(Icons.workspace_premium_outlined),
+                    title: const Text('سجل الإنجازات المؤكدة'),
+                    subtitle: p.available ? const Text('متاح لاستقبال طلبات') : null,
+                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => Diary(provider: p.id))),
+                  ),
                   const SizedBox(height: 16),
                   Row(
                     children: [
@@ -292,7 +366,11 @@ class _ProviderPageState extends State<ProviderPage> {
                           children: [
                             Text(p.role, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
                             Text(
-                              [p.kindLabel, if (p.area != null) p.area!, if (p.years != null) 'خبرة ${p.years} سنة'].join(' · '),
+                              [
+                                p.kindLabel,
+                                if (p.area != null) p.area!,
+                                if (p.years != null) 'خبرة ${p.years} سنة',
+                              ].join(' · '),
                               style: text.bodySmall,
                             ),
                             if (p.verified)
@@ -424,7 +502,10 @@ class ReviewCard extends StatelessWidget {
               ],
             ),
             if (r.workLabel.isNotEmpty) Text(r.workLabel, style: Theme.of(context).textTheme.bodySmall),
-            if (r.comment != null) ...[const SizedBox(height: 4), Text(r.comment!, style: const TextStyle(fontSize: 15))],
+            if (r.comment != null) ...[
+              const SizedBox(height: 4),
+              Text(r.comment!, style: const TextStyle(fontSize: 15)),
+            ],
             const SizedBox(height: 6),
             Wrap(
               spacing: 6,
@@ -533,7 +614,11 @@ class _ContactSheetState extends State<_ContactSheet> {
                 decoration: const InputDecoration(hintText: 'شو بدك؟ (اختياري)'),
               ),
               const SizedBox(height: 16),
-              FilledButton.icon(onPressed: _go, icon: const Icon(Icons.chat_rounded), label: const Text('افتح الواتساب')),
+              FilledButton.icon(
+                onPressed: _go,
+                icon: const Icon(Icons.chat_rounded),
+                label: const Text('افتح الواتساب'),
+              ),
             ],
           ),
         ),

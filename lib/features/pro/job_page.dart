@@ -1,3 +1,4 @@
+import '../work/work.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
@@ -49,21 +50,18 @@ class _JobPageState extends State<JobPage> {
       builder: (_) => _UploadSheet(category: category, stage: stage),
     );
     if (details == null || details.photos.isEmpty) return;
-    await _run(
-      () async {
-        final n = await Pro.addPhotos(
-          requestId: job.requestId,
-          number: job.number,
-          category: category,
-          photos: details.photos,
-          stageId: stage?.id,
-          caption: details.caption,
-          room: details.room,
-        );
-        if (n == 0) throw Exception('none uploaded');
-      },
-      'ارتفعت الصور',
-    );
+    await _run(() async {
+      final n = await Pro.addPhotos(
+        requestId: job.requestId,
+        number: job.number,
+        category: category,
+        photos: details.photos,
+        stageId: stage?.id,
+        caption: details.caption,
+        room: details.room,
+      );
+      if (n == 0) throw Exception('none uploaded');
+    }, 'ارتفعت الصور');
   }
 
   Future<void> _finishStage(Stage stage) async {
@@ -173,7 +171,10 @@ class _JobPageState extends State<JobPage> {
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: [Text(t, style: text.titleMedium), if (hint != null) Text(hint, style: text.bodySmall)],
+              children: [
+                Text(t, style: text.titleMedium),
+                if (hint != null) Text(hint, style: text.bodySmall),
+              ],
             ),
           ),
           ?action,
@@ -212,6 +213,7 @@ class _JobPageState extends State<JobPage> {
     }
 
     return [
+      WorkLink(job.number, job.media, _reload),
       AppCard(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -219,17 +221,23 @@ class _JobPageState extends State<JobPage> {
           children: [
             Text(job.title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
             Text(
-              [if (job.size?.isNotEmpty ?? false) job.size!, if (job.level != null) 'مستوى ${job.level}', if (job.place != null) job.place!]
-                  .join(' · '),
+              [
+                if (job.size?.isNotEmpty ?? false) job.size!,
+                if (job.level != null) 'مستوى ${job.level}',
+                if (job.place != null) job.place!,
+              ].join(' · '),
               style: text.bodySmall,
             ),
             if (job.notes != null) ...[const SizedBox(height: 6), Text('ملاحظات الزبون: ${job.notes}')],
             const SizedBox(height: 10),
             Row(
               children: [
-                Expanded(child: Text(job.customer, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600))),
+                Expanded(
+                  child: Text(job.customer, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                ),
                 FilledButton.icon(
-                  onPressed: () => openChat(job.whatsapp, 'مرحبا ${job.customer}، معك من عمّرها بخصوص طلب ${job.number}.'),
+                  onPressed: () =>
+                      openChat(job.whatsapp, 'مرحبا ${job.customer}، معك من عمّرها بخصوص طلب ${job.number}.'),
                   style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
                   icon: const Icon(Icons.chat_outlined, size: 18),
                   label: const Text('واتساب'),
@@ -243,11 +251,17 @@ class _JobPageState extends State<JobPage> {
         'المراحل',
         hint: 'ارفع صور كل مرحلة، وبعدين كبس "خلصت" ليوافق الزبون.',
         action: job.stages.isEmpty
-            ? TextButton(onPressed: () => _run(() => Pro.addStages(job.number), 'انضافت المراحل'), child: const Text('ضيف المراحل'))
+            ? TextButton(
+                onPressed: () => _run(() => Pro.addStages(job.number), 'انضافت المراحل'),
+                child: const Text('ضيف المراحل'),
+              )
             : null,
       ),
       if (job.stages.isEmpty)
-        const NoteRow(icon: Icons.view_timeline_outlined, text: 'لسا ما في مراحل. ضيف المراحل المعتادة وعدّلها حسب الشغل.')
+        const NoteRow(
+          icon: Icons.view_timeline_outlined,
+          text: 'لسا ما في مراحل. ضيف المراحل المعتادة وعدّلها حسب الشغل.',
+        )
       else
         for (final s in job.stages) ...[
           _StageCard(
@@ -318,7 +332,9 @@ class _StageCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Expanded(child: Text(s.title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600))),
+              Expanded(
+                child: Text(s.title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+              ),
               Pill(
                 label: switch (s.status) {
                   'ready' => 'بانتظار الزبون',
@@ -421,7 +437,10 @@ class _UploadSheetState extends State<_UploadSheet> {
             if (c == 'wiring' || c == 'handover')
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
-                child: TextField(controller: _room, decoration: const InputDecoration(hintText: 'الغرفة، مثلاً المطبخ')),
+                child: TextField(
+                  controller: _room,
+                  decoration: const InputDecoration(hintText: 'الغرفة، مثلاً المطبخ'),
+                ),
               ),
             TextField(
               controller: _caption,
